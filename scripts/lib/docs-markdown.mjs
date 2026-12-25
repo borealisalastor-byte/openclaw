@@ -187,12 +187,17 @@ function cardGridClass(rawAttrs) {
 export function parseAttrs(raw) {
   /** @type {Record<string, string>} */
   const attrs = {};
-  for (const match of raw.matchAll(
-    /([A-Za-z0-9_-]+)(?:=(?:"([^"]*)"|'([^']*)'|\{([^}]*)\}|([^\s>]+)))?/g,
-  )) {
-    attrs[match[1]] = codeParser.utils.unescapeAll(
-      match[2] ?? match[3] ?? match[4]?.replace(/^['"]|['"]$/g, "") ?? match[5] ?? "",
-    );
+  // A quoted literal can contain a closing brace or text that looks like another attribute.
+  const quoted = String.raw`"[^"]*"|'[^']*'`;
+  const attribute = new RegExp(
+    String.raw`([A-Za-z0-9_-]+)(?:\s*=\s*(?:\{\s*(${quoted})\s*\}|\{([^}]*)\}|(${quoted})|([^\s>]+)))?`,
+    "g",
+  );
+  for (const match of raw.matchAll(attribute)) {
+    const [, name, bracedString, expression, stringValue, bare] = match;
+    const literal = bracedString ?? stringValue;
+    const value = literal?.slice(1, -1) ?? expression?.trim() ?? bare ?? "";
+    attrs[name] = codeParser.utils.unescapeAll(value);
   }
   return attrs;
 }
